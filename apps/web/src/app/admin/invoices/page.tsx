@@ -12,6 +12,7 @@ import { ProcessLoader } from '@/components/shared/process-loader';
 import { CustomerPicker } from '@/components/shared/customer-picker';
 import { VehicleRegLookup } from '@/components/shared/vehicle-reg-lookup';
 import { SearchableSelect } from '@/components/shared/searchable-select';
+import { NewVehicleForm } from '@/components/shared/new-vehicle-form';
 
 const PAYMENT_STATUSES = ['UNPAID','PARTIALLY_PAID','PAID'].map(s => ({ label: s.replace(/_/g, ' '), value: s }));
 const INVOICE_STATUSES = ['DRAFT','FINALIZED','CANCELLED'].map(s => ({ label: s, value: s }));
@@ -31,6 +32,7 @@ export default function InvoicesPage() {
   const [estimateCustomerId, setEstimateCustomerId] = useState('');
   const [estimateVehicleId, setEstimateVehicleId] = useState('');
   const [estimateVehicles, setEstimateVehicles] = useState<any[]>([]);
+  const [estimateNewVehicle, setEstimateNewVehicle] = useState(false);
   const [jobCards, setJobCards] = useState<any[]>([]);
   const [selectedJC, setSelectedJC] = useState<any>(null);
   const [lineItems, setLineItems] = useState<any[]>([]);
@@ -90,6 +92,7 @@ export default function InvoicesPage() {
   const onEstimateCustomerChange = async (customerId: string) => {
     setEstimateCustomerId(customerId);
     setEstimateVehicleId('');
+    setEstimateNewVehicle(false);
     if (!customerId) { setEstimateVehicles([]); return; }
     const res = await api.get<any>(`/admin/vehicles?customerId=${customerId}&pageSize=50`);
     if (res.success) setEstimateVehicles(res.data?.items ?? res.data ?? []);
@@ -303,21 +306,36 @@ export default function InvoicesPage() {
                 <CustomerPicker
                   value={estimateCustomerId}
                   onChange={(customerId) => { void onEstimateCustomerChange(customerId); }}
-                  onCustomerCreated={(customer) => { void onEstimateCustomerChange(customer.id); }}
+                  onCustomerCreated={(customer) => { void onEstimateCustomerChange(customer.id); setEstimateNewVehicle(true); }}
                 />
 
                 {/* Vehicle */}
-                <div>
-                  <label className="text-sm font-medium block mb-1">Vehicle</label>
-                  <SearchableSelect
-                    options={estimateVehicles.map((v: any) => ({ value: v.id, label: v.registrationNumber, sublabel: `${v.brand ?? ''} ${v.model ?? ''}`.trim() || undefined }))}
-                    value={estimateVehicleId}
-                    onChange={(v) => setEstimateVehicleId(v)}
-                    placeholder="Search by reg number, brand, or model…"
-                    disabled={!estimateCustomerId}
+                {estimateNewVehicle && estimateCustomerId ? (
+                  <NewVehicleForm
+                    customerId={estimateCustomerId}
+                    onCancel={() => setEstimateNewVehicle(false)}
+                    onCreated={(vehicle) => {
+                      setEstimateVehicles((prev) => [vehicle, ...prev]);
+                      setEstimateVehicleId(vehicle.id);
+                      setEstimateNewVehicle(false);
+                    }}
                   />
-                  {!estimateCustomerId && <p className="text-xs text-gray-400 mt-1">Select a customer first to see their vehicles.</p>}
-                </div>
+                ) : (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-sm font-medium">Vehicle</label>
+                      {estimateCustomerId && <button type="button" onClick={() => setEstimateNewVehicle(true)} className="text-xs text-blue-600 hover:underline">+ New Vehicle</button>}
+                    </div>
+                    <SearchableSelect
+                      options={estimateVehicles.map((v: any) => ({ value: v.id, label: v.registrationNumber, sublabel: `${v.brand ?? ''} ${v.model ?? ''}`.trim() || undefined }))}
+                      value={estimateVehicleId}
+                      onChange={(v) => setEstimateVehicleId(v)}
+                      placeholder="Search by reg number, brand, or model…"
+                      disabled={!estimateCustomerId}
+                    />
+                    {!estimateCustomerId && <p className="text-xs text-gray-400 mt-1">Select a customer first to see their vehicles.</p>}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
